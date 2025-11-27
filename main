@@ -1,0 +1,330 @@
+import phonenumbers
+import time
+import socket
+import os
+import hashlib
+import random
+import sys
+from phonenumbers import geocoder, carrier, number_type, PhoneNumberType
+
+os.system("cls" if os.name == "nt" else "clear")
+os.system("")
+
+def slow_big(text, speed=0.015):
+    for c in text:
+        sys.stdout.write(c)
+        sys.stdout.flush()
+        time.sleep(speed)
+    print()
+
+def edex_line(length=32):
+    chars = "0123456789ABCDEF"
+    return "".join(random.choice(chars) for _ in range(length))
+
+def edex_stream(lines=20):
+    for _ in range(lines):
+        print(edex_line())
+        time.sleep(0.01)
+
+def center(text):
+    try:
+        w = os.get_terminal_size().columns
+    except:
+        w = 80
+    return text.center(w)
+
+def big_box(text):
+    width = len(text) + 4
+    top = "╔" + "═" * width + "╗"
+    middle = "║ " + text + " ║"
+    bottom = "╚" + "═" * width + "╝"
+    return [top, middle, bottom]
+
+def glitch_effect(text, times=6, speed=0.02):
+    chars = "@#$%&*ABCDEFGHIJKL0123456789"
+    for _ in range(times):
+        glitched = "".join(random.choice(chars) if random.random() < 0.20 else c for c in text)
+        sys.stdout.write("\033[1;36m" + center(glitched) + "\033[0m\r")
+        sys.stdout.flush()
+        time.sleep(speed)
+    print(center(text))
+
+def intro():
+    os.system("cls" if os.name == "nt" else "clear")
+    edex_stream(15)
+    time.sleep(0.2)
+    for line in big_box("V TOOLS"):
+        glitch_effect(line, 8, 0.02)
+    glitch_effect("by Dolphin Studio", 7, 0.02)
+    glitch_effect("SoftV ©", 7, 0.02)
+    glitch_effect("V 0.7", 7, 0.02)
+    for i in range(12):
+        sys.stdout.write(center("." * i) + "\r")
+        sys.stdout.flush()
+        time.sleep(0.03)
+    os.system("cls" if os.name == "nt" else "clear")
+
+intro()
+
+def analyze_phone(raw):
+    try:
+        num = phonenumbers.parse(raw, None)
+    except:
+        return None, "INVALID FORMAT"
+    if not phonenumbers.is_valid_number(num):
+        return None, "NUMBER IS NOT VALID"
+    info = {}
+    info["INTERNATIONAL"] = phonenumbers.format_number(num, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
+    info["NATIONAL"] = phonenumbers.format_number(num, phonenumbers.PhoneNumberFormat.NATIONAL)
+    info["E164"] = phonenumbers.format_number(num, phonenumbers.PhoneNumberFormat.E164)
+    info["COUNTRY"] = geocoder.description_for_number(num, "en") or "Unknown"
+    info["CARRIER"] = carrier.name_for_number(num, "en") or "Unknown"
+    t = number_type(num)
+    info["LINE TYPE"] = {PhoneNumberType.MOBILE: "Mobile", PhoneNumberType.FIXED_LINE: "Landline", PhoneNumberType.VOIP: "VoIP"}.get(t, "Other")
+    national = str(num.national_number)
+    info["DIGITS"] = len(national)
+    info["PREFIX"] = national[:3]
+    info["LAST 4"] = national[-4:]
+    fake_patterns = ["000","111","222","333","444","555","888","999"]
+    info["LOOKS FAKE"] = "YES" if any(p in national for p in fake_patterns) else "NO"
+    spam_patterns = ["900","901","902","903","904"]
+    info["SPAM-LIKE"] = "YES" if national[:3] in spam_patterns else "NO"
+    old_ranges = ["912","913","914","915","916","917","918"]
+    info["GENERATION"] = "Old Gen" if national[:3] in old_ranges else "New Gen"
+    sim_map = {"912":"Contract","910":"Prepaid","990":"Prepaid","991":"Prepaid","992":"Prepaid"}
+    info["SIM TYPE"] = sim_map.get(national[:3], "Unknown")
+    region_map = {
+        "910":"Iran (MCI Nationwide)","911":"North Iran","912":"Tehran Region",
+        "913":"Isfahan / Yazd","914":"Azerbaijan","915":"Khorasan","916":"Khuzestan",
+        "917":"Fars / South","918":"Kurdistan / West","919":"Tehran (New)",
+        "990":"Irancell","991":"Irancell","992":"Rightel"
+    }
+    info["REGION"] = region_map.get(national[:3], "Unknown")
+    age_map = {"912":"Very Old","911":"Very Old","913":"Old","914":"Old","915":"Old",
+               "916":"Medium","917":"Medium","918":"Medium","990":"New","991":"New","992":"New"}
+    info["PREFIX AGE"] = age_map.get(national[:3], "New/Unknown")
+    stab = {"Very Old":"High","Old":"Medium-High","Medium":"Medium","New":"Low"}
+    info["STABILITY"] = stab.get(info["PREFIX AGE"], "Unknown")
+    info["FORMAT HEALTH"] = "Good" if raw.startswith("+") else "Missing +"
+    info["INTL COMPATIBILITY"] = "Full" if raw.startswith("+") else "Limited"
+    risk = "LOW"
+    if info["LOOKS FAKE"] == "YES" or info["SPAM-LIKE"] == "YES":
+        risk = "HIGH"
+    info["RISK LEVEL"] = risk
+    return info, None
+
+def victim_ip_lookup():
+    slow_big("ENTER HOST")
+    host = input("> ")
+    try:
+        ip = socket.gethostbyname(host)
+        return {"HOST": host, "IP": ip}, None
+    except:
+        return None, "CANNOT RESOLVE HOST"
+
+def local_ip():
+    try:
+        return {"LOCAL IP": socket.gethostbyname(socket.gethostname())}, None
+    except:
+        return None, "CANNOT GET LOCAL IP"
+
+def reverse_dns():
+    slow_big("ENTER IP")
+    target = input("> ")
+    try:
+        host = socket.gethostbyaddr(target)[0]
+        return {"IP": target, "HOSTNAME": host}, None
+    except:
+        return None, "FAILED"
+
+def ping_test():
+    slow_big("ENTER HOST TO PING")
+    host = input("> ")
+    slow_big("PINGING...")
+    cmd = "ping -n 1 " + host if os.name == "nt" else "ping -c 1 " + host
+    res = os.system(cmd)
+    if res == 0:
+        return {"PING": "SUCCESS"}, None
+    return None, "PING FAILED"
+
+def port_scan():
+    slow_big("ENTER HOST")
+    host = input("> ")
+    ports = [21,22,80,443,8080]
+    results = {}
+    for p in ports:
+        s = socket.socket()
+        s.settimeout(0.5)
+        try:
+            s.connect((host, p))
+            results[p] = "OPEN"
+        except:
+            results[p] = "CLOSED"
+        s.close()
+    return results, None
+
+def hash_generator():
+    slow_big("ENTER TEXT")
+    t = input("> ")
+    return {
+        "MD5": hashlib.md5(t.encode()).hexdigest(),
+        "SHA1": hashlib.sha1(t.encode()).hexdigest(),
+        "SHA256": hashlib.sha256(t.encode()).hexdigest()
+    }, None
+
+def advanced_tracker():
+    slow_big("ENTER IP OR DOMAIN")
+    target = input("> ")
+    result = {}
+    try:
+        ip = socket.gethostbyname(target)
+        result["IP"] = ip
+    except:
+        return None, "INVALID HOST"
+    try:
+        host = socket.gethostbyaddr(ip)[0]
+        result["HOSTNAME"] = host
+    except:
+        result["HOSTNAME"] = "UNKNOWN"
+    result["LOCAL TIME"] = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
+    result["TIMEZONE"] = "UTC"
+    if ip.startswith("10.") or ip.startswith("192.168") or ip.startswith("172.16"):
+        result["VPN DETECT"] = "POSSIBLE"
+    else:
+        result["VPN DETECT"] = "UNKNOWN"
+    return result, None
+
+def network_analyzer():
+    slow_big("ENTER HOST")
+    host = input("> ")
+    report = {}
+    cmd = "ping -n 1 " + host if os.name == "nt" else "ping -c 1 " + host
+    report["PING"] = "OK" if os.system(cmd) == 0 else "FAILED"
+    ports = [21,22,80,443]
+    openp = []
+    for p in ports:
+        s = socket.socket()
+        s.settimeout(0.4)
+        try:
+            s.connect((host, p))
+            openp.append(p)
+        except:
+            pass
+        s.close()
+    report["OPEN PORTS"] = openp if openp else "NONE"
+    try:
+        start = time.time()
+        s = socket.socket()
+        s.settimeout(2)
+        s.connect((host, 80))
+        s.close()
+        end = time.time()
+        report["LATENCY"] = str(round((end - start) * 1000,2)) + " ms"
+    except:
+        report["LATENCY"] = "UNKNOWN"
+    return report, None
+
+def continue_prompt():
+    slow_big("Continue? Y/N")
+    if input("> ").upper() == "Y":
+        return True
+    slow_big("By Dolphin Studio")
+    slow_big("SoftV ©")
+    slow_big("VTools 0.7")
+    return False
+
+while True:
+    slow_big("CHOOSE MODE")
+    slow_big("1 = PHONE INFO")
+    slow_big("2 = VICTIM IP")
+    slow_big("3 = LOCAL IP")
+    slow_big("4 = REVERSE DNS")
+    slow_big("5 = PING TEST")
+    slow_big("6 = PORT SCAN")
+    slow_big("7 = HASH GENERATOR")
+    slow_big("8 = ADVANCED TRACKER")
+    slow_big("9 = NETWORK ANALYZER")
+
+    mode = input("> ")
+
+    if mode == "1":
+        slow_big("ENTER PHONE NUMBER WITH +")
+        raw = input("> ")
+        slow_big("SCANNING...")
+        time.sleep(0.4)
+        info, err = analyze_phone(raw)
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    elif mode == "2":
+        info, err = victim_ip_lookup()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    elif mode == "3":
+        info, err = local_ip()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    elif mode == "4":
+        info, err = reverse_dns()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    elif mode == "5":
+        info, err = ping_test()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    elif mode == "6":
+        info, err = port_scan()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(str(k) + ": " + str(v))
+
+    elif mode == "7":
+        info, err = hash_generator()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    elif mode == "8":
+        info, err = advanced_tracker()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    elif mode == "9":
+        info, err = network_analyzer()
+        if err:
+            slow_big("ERROR: " + err)
+        else:
+            for k, v in info.items():
+                slow_big(k + ": " + str(v))
+
+    else:
+        slow_big("INVALID OPTION")
+
+    if not continue_prompt():
+        break
